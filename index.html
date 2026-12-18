@@ -50,12 +50,85 @@
             stroke-width: 1.5;
             stroke-dasharray: 4 4;
         }
+
+        /* プロパティの閉じるボタンはスマホのボトムシート表示のときだけ出す */
+        #btn-close-inspector { display: none; }
+        @media (max-width: 768px) {
+            #btn-close-inspector { display: block; }
+        }
+
+        /* --- 狭い画面（iPad・スマホ）向けレイアウト --- */
+        @media (max-width: 1100px) {
+            #palette-panel { width: 200px; }
+            #inspector-panel { width: 240px; }
+            #jis-badge, #autosave-status { display: none; }
+        }
+        @media (max-width: 768px) {
+            /* ヘッダーは横スクロールで全ボタンに届くようにする */
+            #app-header {
+                overflow-x: auto;
+                overflow-y: hidden;
+                justify-content: flex-start;
+                gap: 12px;
+                padding-left: 8px;
+                padding-right: 8px;
+                scrollbar-width: none;
+            }
+            #app-header::-webkit-scrollbar { display: none; }
+            #app-header > div { flex-shrink: 0; }
+
+            #main-area { flex-direction: column; }
+            #canvas-container { order: 1; flex: 1 1 auto; min-height: 0; }
+
+            /* パレットは下部の横スクロールバーにする */
+            #palette-panel {
+                order: 2;
+                width: 100%;
+                height: 96px;
+                flex-shrink: 0;
+                border-right: none;
+                border-top: 1px solid #e2e8f0;
+            }
+            #palette-panel > div:first-child { display: none; }
+            #palette-container {
+                display: flex;
+                flex-direction: row;
+                align-items: stretch;
+                overflow-x: auto;
+                overflow-y: hidden;
+                gap: 8px;
+                padding: 10px;
+            }
+            #palette-container > div {
+                flex: 0 0 auto;
+                min-width: 140px;
+                margin-top: 0 !important;
+            }
+
+            /* プロパティは選択したときだけ下から出るボトムシートにする */
+            #inspector-panel {
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                width: 100%;
+                max-height: 48vh;
+                z-index: 30;
+                border-left: none;
+                border-top: 1px solid #e2e8f0;
+                border-radius: 16px 16px 0 0;
+                box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.18);
+                transform: translateY(110%);
+                transition: transform 0.25s ease;
+            }
+            body.has-selection #inspector-panel { transform: translateY(0); }
+        }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 h-screen w-screen overflow-hidden flex flex-col">
 
     <!-- Top Header / Toolbar -->
-    <header class="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between shadow-sm z-20 shrink-0">
+    <header id="app-header" class="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between shadow-sm z-20 shrink-0">
         <div class="flex items-center gap-3">
             <div class="bg-indigo-600 text-white p-2 rounded-lg font-bold text-sm tracking-wide shadow-sm flex items-center gap-1.5">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -63,7 +136,7 @@
                 </svg>
                 フローチャート作成アプリ
             </div>
-            <span class="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full font-medium border border-indigo-100">JIS X 0121 準拠</span>
+            <span id="jis-badge" class="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full font-medium border border-indigo-100">JIS X 0121 準拠</span>
             
             <!-- Learning Guide Trigger Button -->
             <button id="btn-open-guide" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-sm">
@@ -142,10 +215,10 @@
     </header>
 
     <!-- Main Content Area -->
-    <div class="flex-1 flex overflow-hidden relative min-h-0">
+    <div id="main-area" class="flex-1 flex overflow-hidden relative min-h-0">
         
         <!-- Left Sidebar: JIS Node Palette -->
-        <aside class="w-64 bg-white border-r border-slate-200 flex flex-col z-10 shrink-0 shadow-sm">
+        <aside id="palette-panel" class="w-64 bg-white border-r border-slate-200 flex flex-col z-10 shrink-0 shadow-sm">
             <div class="p-3 border-b border-slate-100 bg-slate-50">
                 <h2 class="text-xs font-bold text-slate-600 uppercase tracking-wider">JIS 記号パレット</h2>
                 <p class="text-[11px] text-slate-400 mt-0.5">タップまたはドラッグで追加</p>
@@ -162,6 +235,9 @@
             <!-- Floating Navigation Controls overlay -->
             <div class="absolute bottom-4 left-4 bg-white/90 backdrop-blur border border-slate-200 rounded-lg p-1.5 shadow-md flex items-center gap-1 z-10">
                 <span id="zoom-level-text" class="text-xs font-mono font-medium text-slate-600 px-2">100%</span>
+            </div>
+            <div class="absolute bottom-4 right-4 bg-white/80 backdrop-blur border border-slate-200 rounded-lg px-2.5 py-1.5 shadow-sm z-10 hidden md:block">
+                <span class="text-[11px] text-slate-500">背景ドラッグ: 移動 / Shift+ドラッグ: 範囲選択</span>
             </div>
 
             <!-- SVG Render Canvas -->
@@ -182,6 +258,8 @@
                     <path id="temp-edge-path" d="" fill="none" stroke="#3b82f6" stroke-width="2" stroke-dasharray="4,4" class="hidden"></path>
                     <!-- Layer 3: Nodes -->
                     <g id="nodes-layer"></g>
+                    <!-- Layer 3.5: Arrowheads (図形に隠れないよう上層に描く) -->
+                    <g id="arrows-layer"></g>
                     <!-- Layer 4: Interactive Anchor Highlights -->
                     <g id="anchors-layer"></g>
                     <!-- Layer 5: Selection Box (Rubberband) -->
@@ -192,9 +270,14 @@
 
         <!-- Right Inspector Sidebar -->
         <aside class="w-72 bg-white border-l border-slate-200 flex flex-col z-10 shrink-0 shadow-sm" id="inspector-panel">
-            <div class="p-3 border-b border-slate-100 bg-slate-50">
-                <h2 class="text-xs font-bold text-slate-600 uppercase tracking-wider">プロパティ</h2>
-                <p class="text-[11px] text-slate-400 mt-0.5">選択された要素の編集</p>
+            <div class="p-3 border-b border-slate-100 bg-slate-50 flex items-start justify-between">
+                <div>
+                    <h2 class="text-xs font-bold text-slate-600 uppercase tracking-wider">プロパティ</h2>
+                    <p class="text-[11px] text-slate-400 mt-0.5">選択された要素の編集</p>
+                </div>
+                <button id="btn-close-inspector" class="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-lg transition" title="閉じる">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
             </div>
             
             <div class="flex-1 overflow-y-auto p-4 space-y-5" id="inspector-content">
@@ -275,8 +358,8 @@
                     <ul class="list-disc pl-5 space-y-1.5 text-slate-600">
                         <li><strong>流れの方向:</strong> 原則として「上から下」「左から右」に向かって並べます（逆流はループ線のみ）。</li>
                         <li><strong>線の引き方:</strong> 直線または直角（クランク）折れ線を使用し、線同士が交差（クロス）しないように配置します。</li>
-                        <li><strong>分岐のラベル:</strong> 判断（ひし形）から出る線には、どちらの条件に進むかが分かるよう必ず **YES / NO** や **True / False** を明記します。</li>
-                        <li><strong>矢印の本数:</strong> 「処理」や「端子（開始）」から出る矢印は原則として**1本のみ**です（2本以上に分かれるのは判断記号のみ）。</li>
+                        <li><strong>分岐のラベル:</strong> 判断（ひし形）から出る線には、どちらの条件に進むかが分かるよう必ず <strong>YES / NO</strong> や <strong>True / False</strong> を明記します。</li>
+                        <li><strong>矢印の本数:</strong> 「処理」や「端子（開始）」から出る矢印は原則として<strong>1本のみ</strong>です（2本以上に分かれるのは判断記号のみ）。</li>
                     </ul>
                 </section>
             </div>
@@ -527,7 +610,8 @@
                 });
 
                 item.addEventListener('click', () => {
-                    addNodeToCanvas(shape.type, 350, 250);
+                    const pos = findFreePosition(shape.type);
+                    addNodeToCanvas(shape.type, pos.x, pos.y);
                 });
 
                 container.appendChild(item);
@@ -598,6 +682,8 @@
         function renderEdges() {
             const layer = document.getElementById('edges-layer');
             layer.innerHTML = '';
+            const arrowsLayer = document.getElementById('arrows-layer');
+            if (arrowsLayer) arrowsLayer.innerHTML = '';
 
             store.edges.forEach(edge => {
                 const sourceNode = store.nodes.find(n => n.id === edge.sourceId);
@@ -631,11 +717,33 @@
                 visiblePath.setAttribute('fill', 'none');
                 visiblePath.setAttribute('stroke', isSelected ? '#3b82f6' : '#1e293b');
                 visiblePath.setAttribute('stroke-width', isSelected ? '2.5' : '1.8');
-                visiblePath.setAttribute('marker-end', isSelected ? 'url(#arrowhead-selected)' : 'url(#arrowhead)');
                 visiblePath.setAttribute('class', 'transition-all duration-150');
 
                 g.appendChild(hitPath);
                 g.appendChild(visiblePath);
+
+                // 矢印はmarkerではなくポリゴンで直接描く。
+                // markerは線の向きや図形との重なり次第でPNG出力時に消えてしまうため。
+                // 向きは接続先アンカーの方向（上辺なら下向き等）に合わせる。
+                const dir = {
+                    'top': { x: 0, y: 1 },
+                    'bottom': { x: 0, y: -1 },
+                    'left': { x: 1, y: 0 },
+                    'right': { x: -1, y: 0 }
+                }[edge.targetAnchor] || { x: 0, y: 1 };
+                const arrowLen = 11;
+                const arrowHalf = 4.5;
+                const baseX = endPt.x - dir.x * arrowLen;
+                const baseY = endPt.y - dir.y * arrowLen;
+                const perpX = -dir.y * arrowHalf;
+                const perpY = dir.x * arrowHalf;
+                const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                arrow.setAttribute('points',
+                    `${endPt.x},${endPt.y} ${baseX + perpX},${baseY + perpY} ${baseX - perpX},${baseY - perpY}`);
+                arrow.setAttribute('fill', isSelected ? '#3b82f6' : '#1e293b');
+                // 図形同士が近いと三角形が図形の下に隠れてしまうため上層レイヤーへ
+                if (arrowsLayer) arrowsLayer.appendChild(arrow);
+                else g.appendChild(arrow);
 
                 if (edge.label && edge.label.trim() !== '') {
                     const midPt = getPathMidPoint(startPt, endPt, pathD);
@@ -751,17 +859,18 @@
                 const shapeSvg = createNodeShapeSvg(node, fillColor, strokeColor, isSelected);
                 g.appendChild(shapeSvg);
 
+                const fitted = fitNodeText(node);
                 const textGroup = document.createElementNS('http://www.w3.org/2000/svg', 'text');
                 textGroup.setAttribute('x', node.width / 2);
                 textGroup.setAttribute('y', node.height / 2);
                 textGroup.setAttribute('text-anchor', 'middle');
                 textGroup.setAttribute('dominant-baseline', 'central');
-                textGroup.setAttribute('font-size', node.fontSize || 13);
+                textGroup.setAttribute('font-size', fitted.fontSize);
                 textGroup.setAttribute('font-weight', '500');
                 textGroup.setAttribute('fill', '#0f172a');
 
-                const lines = (node.label || '').split('\n');
-                const lineHeight = (node.fontSize || 13) * 1.25;
+                const lines = fitted.lines;
+                const lineHeight = fitted.fontSize * 1.25;
                 const startY = (node.height / 2) - ((lines.length - 1) * lineHeight) / 2;
 
                 lines.forEach((lineText, idx) => {
@@ -847,6 +956,60 @@
 
                 layer.appendChild(g);
             });
+        }
+
+        // ラベルが図形からはみ出さないよう、幅に合わせて折り返し、
+        // それでも高さに入りきらない場合はフォントを自動で縮小する
+        function fitNodeText(node) {
+            const baseFontSize = node.fontSize || 13;
+            // 図形の形ごとに、文字を置ける実効幅の割合
+            const widthRatio = {
+                'decision': 0.58,   // ひし形は中央付近しか広くない
+                'data': 0.72,       // 平行四辺形は斜辺の分だけ狭い
+                'terminal': 0.78,   // 角丸の分だけ狭い
+                'connector': 0.72,  // 円
+                'subroutine': 0.72, // 両側の縦線の内側
+                'document': 0.85,
+                'loop-start': 0.85,
+                'loop-end': 0.85
+            }[node.type] || 0.88;
+            const maxWidth = node.width * widthRatio;
+            const maxHeight = node.height - 8;
+
+            // 全角=1em、半角=0.55em として文字列幅を見積もる
+            const measure = (text, fontSize) => {
+                let w = 0;
+                for (const ch of text) {
+                    w += (ch.codePointAt(0) > 0xFF ? 1 : 0.55) * fontSize;
+                }
+                return w;
+            };
+
+            const wrap = (fontSize) => {
+                const result = [];
+                (node.label || '').split('\n').forEach(paragraph => {
+                    if (paragraph === '') { result.push(''); return; }
+                    let line = '';
+                    for (const ch of paragraph) {
+                        if (line !== '' && measure(line + ch, fontSize) > maxWidth) {
+                            result.push(line);
+                            line = ch;
+                        } else {
+                            line += ch;
+                        }
+                    }
+                    result.push(line);
+                });
+                return result;
+            };
+
+            let fontSize = baseFontSize;
+            let lines = wrap(fontSize);
+            while (fontSize > 9 && lines.length * fontSize * 1.25 > maxHeight) {
+                fontSize -= 1;
+                lines = wrap(fontSize);
+            }
+            return { lines, fontSize };
         }
 
         function createNodeShapeSvg(node, fill, stroke, isSelected) {
@@ -942,14 +1105,16 @@
 
                     const hitCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
                     hitCircle.setAttribute('cx', coord.x); hitCircle.setAttribute('cy', coord.y);
-                    hitCircle.setAttribute('r', '22'); hitCircle.setAttribute('fill', 'transparent');
+                    hitCircle.setAttribute('r', '16'); hitCircle.setAttribute('fill', 'transparent');
                     hitCircle.setAttribute('class', 'cursor-crosshair');
 
                     const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
                     dot.setAttribute('cx', coord.x); dot.setAttribute('cy', coord.y);
-                    dot.setAttribute('r', '5'); dot.setAttribute('fill', '#3b82f6');
-                    dot.setAttribute('stroke', '#ffffff'); dot.setAttribute('stroke-width', '1.5');
-                    dot.setAttribute('class', 'opacity-0 group-hover:opacity-100 hover:opacity-100 transition-opacity duration-150');
+                    dot.setAttribute('r', '7'); dot.setAttribute('fill', '#3b82f6');
+                    dot.setAttribute('stroke', '#ffffff'); dot.setAttribute('stroke-width', '2');
+                    // 選択中の図形のアンカーは常時表示して、線の引き方に気づけるようにする
+                    const isSelectedNode = store.selectedNodeIds.includes(node.id);
+                    dot.setAttribute('class', (isSelectedNode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 hover:opacity-100') + ' transition-opacity duration-150');
 
                     g.appendChild(hitCircle);
                     g.appendChild(dot);
@@ -1084,6 +1249,41 @@
             store.panY = (rect.height / 2) - (contentCenterY * store.zoom);
         }
 
+        // クリック追加用: 現在の表示範囲の中央付近で、既存の図形と重ならない位置を探す
+        function findFreePosition(type) {
+            const w = type === 'connector' ? 44 : 110;
+            const h = type === 'connector' ? 44 : 50;
+            const container = document.getElementById('canvas-container');
+            const rect = container.getBoundingClientRect();
+            // 表示範囲の中央（キャンバス座標）。少し下寄りに置く
+            const centerX = (rect.width / 2 - store.panX) / store.zoom;
+            const centerY = (rect.height / 2 - store.panY) / store.zoom + 40;
+
+            const overlaps = (x, y) => store.nodes.some(n =>
+                Math.abs(n.x - x) < (n.width + w) / 2 + 12 &&
+                Math.abs(n.y - y) < (n.height + h) / 2 + 12
+            );
+
+            if (!overlaps(centerX, centerY)) return { x: centerX, y: centerY };
+
+            // 中央から渦巻き状に候補を広げて空きを探す
+            const stepX = w + 30;
+            const stepY = h + 30;
+            for (let ring = 1; ring <= 8; ring++) {
+                for (let dx = -ring; dx <= ring; dx++) {
+                    for (let dy = -ring; dy <= ring; dy++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+                        const x = centerX + dx * stepX;
+                        const y = centerY + dy * stepY;
+                        if (!overlaps(x, y)) return { x, y };
+                    }
+                }
+            }
+            // 空きが見つからなければ少しずらして置く
+            const offset = (store.nodes.length % 6) * 24;
+            return { x: centerX + offset, y: centerY + offset };
+        }
+
         function addNodeToCanvas(type, x, y) {
             const shapeInfo = JIS_SHAPES.find(s => s.type === type);
             const newNode = {
@@ -1108,6 +1308,8 @@
         }
 
         function updateInspector() {
+            document.body.classList.toggle('has-selection',
+                store.selectedNodeIds.length > 0 || !!store.selectedEdgeId);
             const container = document.getElementById('inspector-content');
             container.innerHTML = '';
 
@@ -1301,14 +1503,16 @@
                 renderCanvas();
             }, { passive: false });
 
-            const startInteraction = (clientX, clientY, isRightClick) => {
+            // 背景ドラッグ = パン（表示位置の移動）、Shift+ドラッグ = 範囲選択
+            const startInteraction = (clientX, clientY, mode) => {
                 const rect = container.getBoundingClientRect();
                 const canvasX = (clientX - rect.left - store.panX) / store.zoom;
                 const canvasY = (clientY - rect.top - store.panY) / store.zoom;
 
-                if (isRightClick) {
+                if (mode === 'pan') {
                     store.isPanning = true;
                     store.panStart = { x: clientX - store.panX, y: clientY - store.panY };
+                    store.panStartClient = { x: clientX, y: clientY };
                 } else {
                     store.isSelecting = true;
                     store.selectStart = { x: canvasX, y: canvasY };
@@ -1326,7 +1530,8 @@
 
             container.onmousedown = (e) => {
                 if (e.target === container || e.target.tagName === 'svg') {
-                    startInteraction(e.clientX, e.clientY, e.button === 2 || e.button === 1);
+                    const mode = (e.button === 0 && e.shiftKey) ? 'select' : 'pan';
+                    startInteraction(e.clientX, e.clientY, mode);
                 }
             };
 
@@ -1334,7 +1539,7 @@
 
             container.ontouchstart = (e) => {
                 if (e.touches.length === 1 && (e.target === container || e.target.tagName === 'svg')) {
-                    startInteraction(e.touches[0].clientX, e.touches[0].clientY, false);
+                    startInteraction(e.touches[0].clientX, e.touches[0].clientY, 'pan');
                 } else if (e.touches.length === 2) {
                     store.isPanning = false;
                     store.isSelecting = false;
@@ -1396,7 +1601,20 @@
             window.addEventListener('mousemove', handlePointerMove);
             window.addEventListener('touchmove', handlePointerMove, { passive: false });
 
-            const handlePointerEnd = () => {
+            const handlePointerEnd = (e) => {
+                if (store.isPanning && store.panStartClient) {
+                    // ほとんど動かさずに離した場合は背景クリックとして選択解除する
+                    const isTouch = e && e.type && e.type.startsWith('touch');
+                    const endX = isTouch ? (e.changedTouches ? e.changedTouches[0].clientX : store.panStartClient.x) : (e ? e.clientX : store.panStartClient.x);
+                    const endY = isTouch ? (e.changedTouches ? e.changedTouches[0].clientY : store.panStartClient.y) : (e ? e.clientY : store.panStartClient.y);
+                    if (Math.hypot(endX - store.panStartClient.x, endY - store.panStartClient.y) < 4) {
+                        store.selectedNodeIds = [];
+                        store.selectedEdgeId = null;
+                        renderCanvas();
+                        updateInspector();
+                    }
+                    store.panStartClient = null;
+                }
                 store.isPanning = false;
                 if (store.isSelecting) {
                     store.isSelecting = false;
@@ -1449,6 +1667,12 @@
         }
 
         function setupToolbar() {
+            document.getElementById('btn-close-inspector').onclick = () => {
+                store.selectedNodeIds = [];
+                store.selectedEdgeId = null;
+                renderCanvas();
+                updateInspector();
+            };
             document.getElementById('btn-undo').onclick = () => store.undo();
             document.getElementById('btn-redo').onclick = () => store.redo();
 
@@ -1563,53 +1787,77 @@
                 reader.readAsText(file);
             };
 
-            function getCleanSvgString() {
+            // PNG出力用に、図の内容だけを含む独立したSVGを組み立てる。
+            // 画面のSVGをそのまま直列化すると、CSS（Tailwind）で隠している
+            // 選択ボックス等が黒い四角として写り込んだり、表示範囲全体が
+            // 大きな余白になったりするため、線と図形のレイヤーだけを取り出し、
+            // 内容の外接矩形に合わせて切り取る。
+            function buildExportSvg() {
+                if (store.nodes.length === 0) return null;
+
                 const prevNodes = store.selectedNodeIds;
                 const prevEdge = store.selectedEdgeId;
                 store.selectedNodeIds = [];
                 store.selectedEdgeId = null;
                 renderCanvas();
 
-                const anchorsLayer = document.getElementById('anchors-layer');
-                const tempEdgePath = document.getElementById('temp-edge-path');
-                if (anchorsLayer) anchorsLayer.style.display = 'none';
-                if (tempEdgePath) tempEdgePath.style.display = 'none';
+                const edgesHtml = document.getElementById('edges-layer').innerHTML;
+                const nodesHtml = document.getElementById('nodes-layer').innerHTML;
+                const arrowsHtml = document.getElementById('arrows-layer').innerHTML;
 
-                const svg = document.getElementById('svg-canvas');
-                const svgData = new XMLSerializer().serializeToString(svg);
-
-                if (anchorsLayer) anchorsLayer.style.display = '';
-                if (tempEdgePath) tempEdgePath.style.display = '';
                 store.selectedNodeIds = prevNodes;
                 store.selectedEdgeId = prevEdge;
                 renderCanvas();
 
-                return svgData;
+                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                store.nodes.forEach(n => {
+                    minX = Math.min(minX, n.x - n.width / 2);
+                    minY = Math.min(minY, n.y - n.height / 2);
+                    maxX = Math.max(maxX, n.x + n.width / 2);
+                    maxY = Math.max(maxY, n.y + n.height / 2);
+                });
+                // 直角線の折れ曲がりや分岐ラベルがはみ出さないよう余白を取る
+                const pad = 48;
+                minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+                const width = Math.ceil(maxX - minX);
+                const height = Math.ceil(maxY - minY);
+
+                const svgData =
+                    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${minX} ${minY} ${width} ${height}">` +
+                    `<defs>` +
+                    `<marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1e293b"/></marker>` +
+                    `<marker id="arrowhead-selected" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3b82f6"/></marker>` +
+                    `</defs>` +
+                    `<rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="#ffffff"/>` +
+                    `<g font-family="'Noto Sans JP', 'Hiragino Kaku Gothic ProN', sans-serif">` +
+                    `<g>${edgesHtml}</g><g>${nodesHtml}</g><g>${arrowsHtml}</g>` +
+                    `</g></svg>`;
+
+                return { svgData, width, height };
             }
 
             document.getElementById('btn-export-png').onclick = () => {
-                const svgData = getCleanSvgString();
-                const svg = document.getElementById('svg-canvas');
+                const exported = buildExportSvg();
+                if (!exported) return;
+
+                const scale = 2;
                 const canvas = document.createElement('canvas');
+                canvas.width = exported.width * scale;
+                canvas.height = exported.height * scale;
                 const ctx = canvas.getContext('2d');
                 const img = new Image();
-
-                const rect = svg.getBoundingClientRect();
-                canvas.width = rect.width * 2;
-                canvas.height = rect.height * 2;
 
                 img.onload = () => {
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, canvas.width, canvas.height);
-                    ctx.scale(2, 2);
-                    ctx.drawImage(img, 0, 0);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
                     const a = document.createElement('a');
                     a.download = `flowchart_${Date.now()}.png`;
                     a.href = canvas.toDataURL('image/png');
                     a.click();
                 };
 
-                img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+                img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(exported.svgData)));
             };
         }
 
@@ -1627,6 +1875,13 @@
             } else {
                 loadDefaultTemplate();
             }
+
+            // Tailwind CDNのスタイル適用前にfitViewが走ると表示位置がずれるため、
+            // レイアウト確定後にもう一度合わせる（狭い画面で特に顕著）
+            setTimeout(() => {
+                fitViewToNodes();
+                renderCanvas();
+            }, 350);
         };
     </script>
 </body>
